@@ -99,6 +99,9 @@ can_bus: "CAN bus"
 cooldown: "Recording too short — hold on a sec"
 connection_lost_title: "Data collection isn't running"
 connection_lost_hint: "This screen lost its connection to the data collection. It may have ended or crashed. This screen comes back by itself when the data collection starts again."
+confirm_quit: "Quit the data collection?"
+quit_done_title: "This screen has finished"
+quit_done_hint: "The quit command was sent to the data collection. You can close this page."
 
 # Lifter
 lifter: "Lifter"

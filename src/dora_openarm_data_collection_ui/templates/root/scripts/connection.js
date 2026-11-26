@@ -1,7 +1,8 @@
 // One stream for everything: see _events() in main.py.
 const eventSource = new EventSource("/events?since={{ state_version }}&lang={{ language }}");
 eventSource.addEventListener("state", () => {
-  location.reload();
+  // The end screen must stay.
+  if (!quitting) location.reload();
 });
 
 // When the dataflow stops, this stream is closed. Show it instead of
@@ -11,6 +12,9 @@ eventSource.addEventListener("state", () => {
 const CONNECTION_LOST_AFTER_MS = 4000;
 let connectionLostTimer = null;
 eventSource.addEventListener("error", () => {
+  // This node stops after "quit". It's the expected end, not a lost
+  // connection.
+  if (quitting) return;
   if (connectionLostTimer) return;
   connectionLostTimer = setTimeout(() => {
     document.getElementById("connection-lost").hidden = false;

@@ -32,14 +32,49 @@ function showCooldownToast() {
   cooldownToastTimer = setTimeout(() => toast.classList.remove("show"), 800);
 }
 
-// Keys do nothing while the connection is lost. A form submitted then
-// shows the Web browser's error page, which doesn't come back by itself.
-function connectionLost() {
-  return !document.getElementById("connection-lost").hidden;
+// Set when quitting. connection.js doesn't show the connection lost
+// notice then: this node stops after "quit".
+let quitting = false;
+
+// Quit after a confirmation. By fetch(), not by submitting the form:
+// this node stops soon after it, so the page of the response may not
+// come. The redirect isn't followed for the same reason.
+//
+// The end screen is shown when this node has received "quit". When it
+// hasn't, such as when it has already stopped, the connection lost
+// notice is shown as usual.
+function quit() {
+  if (quitting) return;
+  if (!window.confirm({{ t("confirm_quit") | tojson }})) return;
+  quitting = true;
+  fetch(quitForm.action, {method: "POST", redirect: "manual"})
+    .then((response) => {
+      if (response.ok || response.type === "opaqueredirect") {
+        document.getElementById("quit-done").hidden = false;
+      } else {
+        quitting = false;
+      }
+    })
+    .catch(() => { quitting = false; });
+}
+
+const quitForm = document.getElementById("quit-form");
+if (quitForm) {
+  quitForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    quit();
+  });
+}
+
+// Keys do nothing while the connection is lost or while quitting. A form
+// submitted then shows the Web browser's error page, which doesn't come
+// back by itself.
+function keysDisabled() {
+  return quitting || !document.getElementById("connection-lost").hidden;
 }
 
 document.addEventListener("keydown", function(event) {
-  if (event.repeat || connectionLost()) return;
+  if (event.repeat || keysDisabled()) return;
 
   if (event.key.toLowerCase() === "c") {
     if (!skipTimer) {
@@ -89,13 +124,15 @@ document.addEventListener("keydown", function(event) {
     const active = document.activeElement;
     const form = active.closest('form');
     if (form) {
-      form.submit();
+      // Not submit(). It doesn't fire the "submit" event, which the quit
+      // form uses to confirm.
+      form.requestSubmit();
     }
   }
 });
 
 document.addEventListener("keyup", (event) => {
-  if (connectionLost()) return;
+  if (keysDisabled()) return;
   if (event.key.toLowerCase() === "c") {
     if (skipTimer) {
       clearTimeout(skipTimer);
@@ -125,8 +162,7 @@ document.addEventListener("keyup", (event) => {
     if (armTimer) {
       clearTimeout(armTimer);
       armTimer = null;
-      const quitForm = document.getElementById("quit-form");
-      if (quitForm) quitForm.submit();
+      if (quitForm) quit();
     }
   }
 

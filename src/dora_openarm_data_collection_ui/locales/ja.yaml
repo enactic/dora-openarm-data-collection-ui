@@ -93,6 +93,9 @@ can_bus: "CAN バス"
 cooldown: "収録開始直後のため、少し待ってください"
 connection_lost_title: "データ収集が動いていません"
 connection_lost_hint: "この画面とデータ収集の接続が切れました。データ収集が終了したか、異常終了した可能性があります。データ収集が再び起動すると、この画面は自動で元に戻ります。"
+confirm_quit: "データ収集を終了しますか？"
+quit_done_title: "この画面は終了しました"
+quit_done_hint: "データ収集に終了の指示を送りました。このページは閉じてかまいません。"
 
 # Lifter
 lifter: "リフター"
