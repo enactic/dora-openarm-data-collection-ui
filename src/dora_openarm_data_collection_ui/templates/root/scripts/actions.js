@@ -32,8 +32,14 @@ function showCooldownToast() {
   cooldownToastTimer = setTimeout(() => toast.classList.remove("show"), 800);
 }
 
+// Keys do nothing while the connection is lost. A form submitted then
+// shows the Web browser's error page, which doesn't come back by itself.
+function connectionLost() {
+  return !document.getElementById("connection-lost").hidden;
+}
+
 document.addEventListener("keydown", function(event) {
-  if (event.repeat) return;
+  if (event.repeat || connectionLost()) return;
 
   if (event.key.toLowerCase() === "c") {
     if (!skipTimer) {
@@ -89,6 +95,7 @@ document.addEventListener("keydown", function(event) {
 });
 
 document.addEventListener("keyup", (event) => {
+  if (connectionLost()) return;
   if (event.key.toLowerCase() === "c") {
     if (skipTimer) {
       clearTimeout(skipTimer);
