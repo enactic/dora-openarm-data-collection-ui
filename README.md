@@ -20,9 +20,9 @@ recording still works without it.
 ## Languages
 
 The UI is shown in the language that the Web browser prefers. English is
-used for languages that the UI doesn't have. Use the menu at the top right
-or add `?lang=<language>` such as `?lang=ja` to the URL to use another
-language.
+used for languages that the UI doesn't have. Use the menu at the left end of
+the action bar at the top or add `?lang=<language>` such as `?lang=ja` to
+the URL to use another language.
 
 The UI's text is in `src/dora_openarm_data_collection_ui/locales/`, one YAML
 file per language. To add a language, add `<language>.yaml` such as
