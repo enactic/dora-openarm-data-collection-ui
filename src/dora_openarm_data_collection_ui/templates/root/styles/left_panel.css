@@ -89,6 +89,9 @@
 .clear-errors:hover { border-color: var(--muted); }
 
 /* --- Streams --------------------------------------------------- */
+/* Hidden until a stream delivers something. Otherwise, an empty section
+   with its border is shown. */
+.streams:not(:has(> .camera-stats:not([hidden]))) { display: none; }
 .camera-stats { display: flex; flex-direction: column; gap: 2px; }
 .camera-stats + .camera-stats { margin-top: 8px; }
 .stat-row {
