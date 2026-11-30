@@ -41,7 +41,7 @@
     {% for side in ["left", "right"] -%}
     <div class="temp-side" data-arm="{{ side }}">
       <div class="temp-side-title">
-        {{ t("arm_" + side) }}<span class="bus-badge mono">BUS --</span>
+        {{ t("arm_" + side) }}<span class="arm-rate mono stale">-- Hz</span><span class="bus-badge mono">BUS --</span>
       </div>
       <div class="temp-head">
         <span>{{ t("joint") }}</span><span>MOS</span><span>{{ t("rotor") }}</span><span>{{ t("motor_state") }}</span>
