@@ -1,6 +1,11 @@
 <section class="sec">
   <div class="camera-stats" id="camera-panel" hidden>
     <div class="label">{{ t("cameras") }}</div>
+    {# Units in a header row: with a latency column, "30.0 Hz" style cells
+       don't fit the narrowest panel. -#}
+    <div class="stat-head">
+      <span></span><span>Hz</span><span>Δ ms</span><span>{{ t("latency") }} ms</span>
+    </div>
     {% for cam, label in [
       ("camera_wrist_right", t("cam_wrist_right")),
       ("camera_wrist_left", t("cam_wrist_left")),
@@ -10,8 +15,9 @@
     ] -%}
     <div class="stat-row stale" data-cam="{{ cam }}">
       <span class="cam-name" title="{{ label }}">{{ label }}</span>
-      <span class="cam-fps mono">-- Hz</span>
-      <span class="cam-jitter mono">Δ -- ms</span>
+      <span class="cam-fps mono">--</span>
+      <span class="cam-jitter mono">--</span>
+      <span class="cam-latency mono">--</span>
     </div>
     {% endfor -%}
   </div>

@@ -187,6 +187,11 @@ camera_stats: dict[str, StreamStats] = {name: StreamStats() for name in CAMERA_I
 camera_timestamps: dict[str, collections.deque] = {
     name: collections.deque(maxlen=CAMERA_TIMESTAMP_WINDOW) for name in CAMERA_INPUTS
 }
+# How late each frame arrives in ms: receipt time minus its dora timestamp.
+# That is the transport and queue delay, not the camera's own capture delay.
+camera_latency_ms: dict[str, collections.deque] = {
+    name: collections.deque(maxlen=CAMERA_TIMESTAMP_WINDOW) for name in CAMERA_INPUTS
+}
 
 vr_stats = StreamStats()
 vr_timestamps: collections.deque = collections.deque(maxlen=VR_TIMESTAMP_WINDOW)
@@ -270,6 +275,11 @@ def _fold_arrival(series, stats, ts_s: float, stale_after_s: float) -> None:
 
 
 def _update_camera_stats(event_id: str, ts_s: float) -> None:
+    series = camera_timestamps[event_id]
+    if series and ts_s - series[-1] > CAMERA_STALE_AFTER_S:
+        # Like the rate, describe the stream now, not across the outage.
+        camera_latency_ms[event_id].clear()
+    camera_latency_ms[event_id].append((time.time() - ts_s) * 1e3)
     _fold_arrival(
         camera_timestamps[event_id],
         camera_stats[event_id],
@@ -649,7 +659,7 @@ def _state_snapshot() -> dict:
 
 
 def _camera_stats_snapshot() -> dict:
-    """Return camera FPS / jitter."""
+    """Return camera FPS / jitter / latency."""
     now = time.time()
     snapshot = {}
     for name, s in camera_stats.items():
@@ -659,9 +669,14 @@ def _camera_stats_snapshot() -> dict:
             continue
         series = camera_timestamps[name]
         if not series or now - series[-1] > CAMERA_STALE_AFTER_S:
-            snapshot[name] = {"fps": 0.0, "jitter_ms": 0.0}
+            snapshot[name] = {"fps": 0.0, "jitter_ms": 0.0, "latency_ms": 0.0}
         else:
-            snapshot[name] = {"fps": s.fps, "jitter_ms": s.jitter_ms}
+            latency = camera_latency_ms[name]
+            snapshot[name] = {
+                "fps": s.fps,
+                "jitter_ms": s.jitter_ms,
+                "latency_ms": sum(latency) / len(latency),
+            }
     return snapshot
 
 
