@@ -313,31 +313,6 @@ def _update_camera_stats(event_id: str, ts_s: float) -> None:
     )
 
 
-def _store_camera_frame(event_id: str, value, metadata) -> None:
-    """Keep the newest frame of a camera for /cameras."""
-    if camera_view_fps <= 0:
-        return
-    # The browser shows JPEG as is. Anything else would need decoding here.
-    if metadata.get("encoding", "jpeg") not in ("jpeg", "jpg", "jpe"):
-        return
-    latest_frames[event_id] = value
-    frame_seq[event_id] += 1
-    frame_received_at[event_id] = time.monotonic()
-
-
-def _camera_view_status() -> dict[str, bool]:
-    """Whether each camera is delivering, keyed by input id.
-
-    A camera that never sent a frame is left out: this dataflow did not
-    wire it, so its tile stays hidden instead of reading "No signal".
-    """
-    now = time.monotonic()
-    return {
-        name: now - received_at <= CAMERA_VIEW_SILENT_AFTER_S
-        for name, received_at in frame_received_at.items()
-    }
-
-
 def _update_arm_health(side: str, value) -> None:
     """Record one dora-openarm `state` message.
 
@@ -994,6 +969,31 @@ async def _process_dora_events(server):
                     _command_quit()
 
             await _notify_state_changed()
+
+
+def _store_camera_frame(event_id: str, value, metadata) -> None:
+    """Keep the newest frame of a camera for /cameras."""
+    if camera_view_fps <= 0:
+        return
+    # The browser shows JPEG as is. Anything else would need decoding here.
+    if metadata.get("encoding", "jpeg") not in ("jpeg", "jpg", "jpe"):
+        return
+    latest_frames[event_id] = value
+    frame_seq[event_id] += 1
+    frame_received_at[event_id] = time.monotonic()
+
+
+def _camera_view_status() -> dict[str, bool]:
+    """Whether each camera is delivering, keyed by input id.
+
+    A camera that never sent a frame is left out: this dataflow did not
+    wire it, so its tile stays hidden instead of reading "No signal".
+    """
+    now = time.monotonic()
+    return {
+        name: now - received_at <= CAMERA_VIEW_SILENT_AFTER_S
+        for name, received_at in frame_received_at.items()
+    }
 
 
 @app.websocket("/cameras")
