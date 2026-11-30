@@ -8,6 +8,15 @@ eventSource.addEventListener("camera-stats", (e) => {
   // the rows stay hidden instead of reading "-- Hz" forever.
   for (const row of document.querySelectorAll("[data-cam]")) {
     row.hidden = !(row.dataset.cam in stats);
+    // Only a camera that stopped is listed. A low rate or jitter is shown
+    // in the row's colors, so a hiccup doesn't interrupt the operator.
+    const s = stats[row.dataset.cam];
+    const name = row.querySelector(".cam-name").textContent;
+    setAlert(
+      "camera:" + row.dataset.cam,
+      !row.hidden && s.fps <= 0 ? "error" : null,
+      `${ALERT_TEXT.camera} ${name}: ${ALERT_TEXT.camera_not_received}`,
+    );
   }
   document.getElementById("camera-panel").hidden =
     Object.keys(stats).length === 0;

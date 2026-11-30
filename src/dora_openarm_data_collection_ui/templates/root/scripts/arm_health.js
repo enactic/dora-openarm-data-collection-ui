@@ -66,11 +66,43 @@ const syncRows = (panel, count) => {
   }
 };
 
+// The bus, a motor over TEMP_WARM_MAX and the motors' own faults are
+// listed with the errors.
+const setArmAlerts = (side, s) => {
+  const arm = side === "left" ? ALERT_TEXT.arm_left : ALERT_TEXT.arm_right;
+  const key = (kind) => `arm:${side}:${kind}`;
+  const severity = s.present ? s.bus?.severity : null;
+  setAlert(
+    key("bus"),
+    severity === "error" || severity === "warn" ? severity : null,
+    `${arm} ${ALERT_TEXT.can_bus}: ${s.bus?.state}`,
+  );
+  const count = s.present
+    ? Math.max(s.mos?.length ?? 0, s.motor_status?.length ?? 0)
+    : 0;
+  const hot = [];
+  const faults = [];
+  for (let i = 0; i < count; i++) {
+    const status = s.motor_status?.[i];
+    const joint = jointLabel(i, count);
+    if (status && !NORMAL_MOTOR_STATUS.includes(status)) {
+      faults.push(`${joint} ${status}`);
+    }
+    // A silent motor's temperature is its last one, not a current one.
+    if (status === "SILENT") continue;
+    const celsius = Math.max(s.mos?.[i] ?? -Infinity, s.rotor?.[i] ?? -Infinity);
+    if (celsius > TEMP_WARM_MAX) hot.push(`${joint} ${celsius}°C`);
+  }
+  setAlert(key("temperature"), hot.length ? "error" : null, `${arm}: ${hot.join(", ")}`);
+  setAlert(key("faults"), faults.length ? "error" : null, `${arm}: ${faults.join(", ")}`);
+};
+
 eventSource.addEventListener("arm-health", (e) => {
   const health = JSON.parse(e.data);
   const anyPresent = Object.values(health).some((s) => s.present);
   document.getElementById("arm-health-panel").hidden = !anyPresent;
   for (const [side, s] of Object.entries(health)) {
+    setArmAlerts(side, s);
     const panel = document.querySelector(`[data-arm="${side}"]`);
     if (!panel) continue;
     panel.hidden = !s.present;
