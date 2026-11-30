@@ -38,6 +38,17 @@ curl -X POST -H "Content-Type: application/json" \
 The same error again counts up instead of adding a new one. "Clear errors"
 in the panel clears them.
 
+## Live camera view
+
+The right side shows the cameras live, below the keys. Its tabs pick
+the head camera, the head with both wrists, or all cameras. Only the
+picked cameras are sent, at `--camera-view-fps` frames per second
+(`CAMERA_VIEW_FPS`, 10 by default; 0 turns the view off).
+
+A camera shows up once it has sent a frame, and shows "No signal" when
+it has sent nothing for 2 seconds. A tab with such a camera shows ⚠.
+Only JPEG frames are shown.
+
 ## License
 
 Licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
