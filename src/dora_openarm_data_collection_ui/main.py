@@ -31,6 +31,7 @@ import os
 import pathlib
 import pyarrow as pa
 import pydantic
+import re
 import threading
 import time
 import uvicorn
@@ -501,17 +502,87 @@ def _find_language(tag):
     return None
 
 
-def _task_title(task, language):
-    """Return the task's prompt in the language if it has one.
+def _task_text(task, key, language):
+    """Return the task's text for the key in the language if it has one.
 
     The most specific one is used: prompt_zh-TW, prompt_zh and then prompt.
     """
-    prompts = {str(key).lower(): value for key, value in task.items()}
+    texts = {str(name).lower(): value for name, value in task.items()}
     for parent in _parent_languages(language):
-        prompt = prompts.get(f"prompt_{parent}")
-        if prompt:
-            return prompt
-    return task["prompt"]
+        text = texts.get(f"{key}_{parent}")
+        if text:
+            return text
+    return task.get(key)
+
+
+def _task_title(task, language):
+    """Return the task's prompt in the language if it has one."""
+    return _task_text(task, "prompt", language)
+
+
+# Folded YAML joins Japanese lines with a space. Drop spaces between
+# non-ASCII characters.
+_CJK_SPACE = re.compile(r"(?<=[^\x00-\x7f]) +(?=[^\x00-\x7f])")
+# Where a description is split: 【注意】 style headings, and
+# "初期状態: … 完了状態: … 次の周を始める前に、…" and
+# "Initial state: … Done when … Before repeating …" markers.
+# "Before repeating" is a lookahead, so it stays in the section's text.
+_DESCRIPTION_HEADING = re.compile(
+    r"【(?P<bracket>[^】]+)】"
+    r"|(?P<marker>初期状態|完了状態|Initial state)\s*[:：]"
+    r"|(?P<reset_ja>次の周を始める前に)[、,]?"
+    r"|\b(?P<done_en>Done when)\s+"
+    r"|(?=\b(?P<reset_en>Before repeating)\b)"
+)
+# Heading -> (text key of the label, kind). The kind colors the section:
+# "warn" must not be missed, "setup" is how the scene starts, "done" is
+# when to stop and "reset" is for between rounds. Other 【…】 headings are
+# shown as they are.
+_DESCRIPTION_KINDS = {
+    "注意": ("heading_caution", "warn"),
+    "スキップ": ("heading_skip", "warn"),
+    "準備": ("heading_prepare", "setup"),
+    "初期状態": ("heading_initial", "setup"),
+    "Initial state": ("heading_initial", "setup"),
+    "完了": ("heading_done", "done"),
+    "完了状態": ("heading_done_when", "done"),
+    "Done when": ("heading_done_when", "done"),
+    "次の周を始める前に": ("heading_reset", "reset"),
+    "Before repeating": ("heading_reset", "reset"),
+}
+
+
+def split_description(text):
+    """Split a task description at its headings, one section per heading.
+
+    Returns [{"key", "heading", "text", "kind"}]. "key" is the text key of
+    a known heading and None for others. A description without headings is
+    one section without a heading. Text before the first heading is the
+    initial state if there is a "Done when" / 完了状態 marker.
+    """
+    text = _CJK_SPACE.sub("", " ".join(str(text or "").split()))
+    sections = []
+    heading, start = None, 0
+    for match in _DESCRIPTION_HEADING.finditer(text):
+        body = text[start : match.start()].strip()
+        if heading or body:
+            sections.append((heading, body))
+        heading = next(value for value in match.groupdict().values() if value)
+        start = match.end()
+    body = text[start:].strip()
+    if heading or body:
+        sections.append((heading, body))
+    # "Pick a spoon. Before repeating, …" doesn't have an initial state.
+    headings = {heading for heading, _ in sections}
+    if sections and sections[0][0] is None and headings & {"Done when", "完了状態"}:
+        sections[0] = ("Initial state", sections[0][1])
+    result = []
+    for heading, body in sections:
+        key, kind = _DESCRIPTION_KINDS.get(heading, (None, ""))
+        if heading == "Done when" and body:
+            body = body[0].upper() + body[1:]
+        result.append({"key": key, "heading": heading, "text": body, "kind": kind})
+    return result
 
 
 def _language(request):
@@ -564,6 +635,9 @@ def _root(request: Request):
             "t": t,
             # Display only. The recorder uses `prompt`.
             "task_title": _task_title(tasks[state.task_index], language),
+            "task_sections": split_description(
+                _task_text(tasks[state.task_index], "description", language)
+            ),
             # Keep ?lang= after a form is submitted.
             "url_for": lambda name: _url_for(request, name),
             "state": state,

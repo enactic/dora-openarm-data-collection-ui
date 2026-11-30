@@ -41,6 +41,14 @@ key_start: "スタート"
 key_skip: "このタスクを飛ばす"
 key_quit: "終了"
 hold: "{key} 長押し"
+# Headings in the task's description.
+heading_caution: "注意"
+heading_skip: "スキップ"
+heading_prepare: "準備"
+heading_initial: "開始時"
+heading_done: "完了"
+heading_done_when: "完了条件"
+heading_reset: "次の周の前に"
 
 # Streams
 cameras: "カメラ映像"

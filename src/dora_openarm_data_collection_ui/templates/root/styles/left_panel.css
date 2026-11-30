@@ -37,6 +37,16 @@
 
 /* --- Task ------------------------------------------------------ */
 .task-title { font-size: 18px; font-weight: bold; line-height: 1.4; }
+/* The description, one section per heading (see split_description()). */
+.task-sections { display: grid; gap: 6px; }
+.task-section { border-left: 3px solid var(--line); padding: 4px 8px; line-height: 1.6; }
+.task-section.warn { border-color: var(--warn); background: rgba(221, 187, 51, 0.12); }
+.task-section.warn .label { color: var(--warn); font-weight: bold; }
+.task-section.setup { border-color: var(--accent); }
+.task-section.setup .label { color: var(--accent); }
+.task-section.done { border-color: var(--ok); }
+.task-section.done .label { color: var(--ok); }
+.task-section.reset { color: var(--muted); font-size: 12px; }
 
 /* --- Errors ---------------------------------------------------- */
 .error-mark {

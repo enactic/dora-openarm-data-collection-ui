@@ -1,4 +1,16 @@
 <section class="sec">
   <div class="label">{{ t("task") }} <span class="mono">{{ state.task_index }}</span></div>
   <div class="task-title">{{ task_title }}</div>
+  {% if task_sections -%}
+    <div class="task-sections">
+      {% for section in task_sections -%}
+        <div class="task-section {{ section.kind }}">
+          {% if section.heading -%}
+            <div class="label">{{ t(section.key) if section.key else section.heading }}</div>
+          {% endif -%}
+          {{ section.text }}
+        </div>
+      {% endfor -%}
+    </div>
+  {% endif -%}
 </section>

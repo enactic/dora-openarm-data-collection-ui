@@ -19,6 +19,24 @@ Tasks in the metadata may have `prompt_<language>` such as `prompt_ja`. It's
 shown instead of `prompt` in that language. Its parent language is also used
 such as `prompt_zh` for `zh-TW`. The recorder still uses `prompt`.
 
+## Task description
+
+A task may have `description`, shown under its prompt. `description_<language>`
+such as `description_ja` is used like `prompt_<language>`. The description is
+split into sections at headings such as `【注意】` and `【完了】`, and at
+`Initial state:`, `Done when` and `Before repeating` (or `初期状態:`,
+`完了状態:` and `次の周を始める前に`). Cautions, preparation, the done
+condition and what to do between rounds are each shown in their own color.
+
+```yaml
+tasks:
+  - prompt: Put the cup on the plate
+    description: >-
+      【準備】Put the cup on the left side of the table.
+      【完了】The cup is on the plate.
+      【注意】Don't hit the plate.
+```
+
 ## Errors
 
 The errors panel below the task shows:
