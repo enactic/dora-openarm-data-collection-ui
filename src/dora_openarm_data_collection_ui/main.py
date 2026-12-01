@@ -28,12 +28,15 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.templating import Jinja2Templates
+from fastapi import HTTPException
+from fastapi.responses import FileResponse
 import os
 import pathlib
 import pyarrow as pa
 import pydantic
 import threading
 import time
+import urllib.parse
 import uvicorn
 import webbrowser
 import yaml
@@ -602,6 +605,8 @@ def _root(request: Request):
         name="root.html",
         context={
             "language": language,
+            "reference_videos": _reference_video_urls(state.task_index),
+            "reference_missing": _reference_missing(state.task_index),
             "languages": {
                 code: messages[code]["language_name"] for code in sorted(messages)
             },
@@ -868,6 +873,86 @@ def load_messages():
     return loaded
 
 
+# Where the tasks' reference videos are (see --reference-video-dir): the
+# file that tasks[].reference_video names, or every video in
+# <dir>/<task set>/<task number from 1>/. None turns files off; a URL in
+# tasks[].reference_video still works.
+reference_video_dir = None
+REFERENCE_VIDEO_SUFFIXES = (".mp4", ".m4v", ".webm", ".mov")
+# The metadata's task_set, or the metadata file's name.
+task_set = ""
+
+
+def _is_url(value):
+    return value.startswith(("http://", "https://"))
+
+
+def _reference_video_name(index):
+    return str(tasks[index].get("reference_video") or "").strip()
+
+
+def reference_video_files(index):
+    """Return the reference video files of the task at `index`.
+
+    The file that the task's `reference_video` names, or else every video in
+    <reference_video_dir>/<task set>/<index + 1>/ in name order.
+    """
+    video = _reference_video_name(index)
+    if reference_video_dir is None or _is_url(video):
+        return []
+    if video:
+        path = reference_video_dir / video
+        return [path] if path.is_file() else []
+    try:
+        files = sorted((reference_video_dir / task_set / str(index + 1)).iterdir())
+    except OSError:
+        return []
+    return [
+        path
+        for path in files
+        if path.suffix.lower() in REFERENCE_VIDEO_SUFFIXES
+        and not path.name.startswith(".")
+        and path.is_file()
+    ]
+
+
+def _reference_video_urls(index):
+    """Return the URLs of the task's reference videos for <video>."""
+    video = _reference_video_name(index)
+    if _is_url(video):
+        return [video]
+    urls = []
+    for number, path in enumerate(reference_video_files(index)):
+        # A new file at the same index gets a new URL, so the browser never
+        # plays an older video from its cache.
+        try:
+            version = f"{task_set}/{path.name}/{path.stat().st_mtime_ns}"
+        except OSError:
+            continue
+        urls.append(
+            f"/reference-video/{index}/{number}?v={urllib.parse.quote(version)}"
+        )
+    return urls
+
+
+def _reference_missing(index):
+    """Return the reference video file that the task names but isn't found."""
+    video = _reference_video_name(index)
+    if not video or _is_url(video) or reference_video_files(index):
+        return ""
+    return video
+
+
+@app.get("/reference-video/{index}/{number}")
+def _reference_video(index: int, number: int):
+    """Serve a reference video file of a task. Range requests work."""
+    files = reference_video_files(index) if 0 <= index < len(tasks) else []
+    if not 0 <= number < len(files):
+        raise HTTPException(status_code=404)
+    # The same URL may be another file after the task set changes.
+    return FileResponse(files[number], headers={"Cache-Control": "no-cache"})
+
+
 def load_metadata(path):
     """Load a metadata file and validate it.
 
@@ -1016,6 +1101,12 @@ def main():
         type=pathlib.Path,
     )
     parser.add_argument(
+        "--reference-video-dir",
+        default=os.getenv("REFERENCE_VIDEO_DIR"),
+        help="Where the tasks' reference videos are",
+        type=pathlib.Path,
+    )
+    parser.add_argument(
         "--auto-open",
         action=argparse.BooleanOptionalAction,
         default=os.getenv("AUTO_OPEN", "") == "yes",
@@ -1042,6 +1133,11 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     tasks = metadata["tasks"]
+    global reference_video_dir
+    if args.reference_video_dir:
+        reference_video_dir = args.reference_video_dir.expanduser()
+    global task_set
+    task_set = str(metadata.get("task_set") or args.metadata_file.stem)
 
     node = dora.Node()
     asyncio.run(_main_async())

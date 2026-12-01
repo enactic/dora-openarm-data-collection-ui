@@ -34,6 +34,8 @@ key_arm_stop: "アーム停止"
 
 # Task
 task: "タスク"
+reference_videos: "参考動画"
+reference_video_not_found: "参考動画が見つかりません: {video}"
 key_success: "成功で終了"
 key_fail: "失敗で終了"
 key_cancel: "取り消し"

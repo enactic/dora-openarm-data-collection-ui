@@ -2,6 +2,21 @@
 
 A [dora-rs](https://dora-rs.ai/) node that provides UI for data collection with OpenArm.
 
+## Reference videos
+
+Videos of the task done right are shown under the task, muted and looping.
+Set `--reference-video-dir` (`REFERENCE_VIDEO_DIR`) to where they are. A
+task's videos are:
+
+- `reference_video` of the task: a URL, played as is (no directory
+  needed), or a file name in the directory,
+- or else every video (`.mp4`, `.m4v`, `.webm`, `.mov`) in
+  `<directory>/<task set>/<task number from 1>/`, in name order. The task
+  set is the metadata's `task_set`, or the metadata file's name.
+
+A file that `reference_video` names but isn't found is shown as a note, so
+recording still works without it.
+
 ## Languages
 
 The UI is shown in the language that the Web browser prefers. English is
