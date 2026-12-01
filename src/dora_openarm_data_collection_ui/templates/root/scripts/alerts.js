@@ -9,6 +9,7 @@ const ALERT_TEXT = {{ {
   "arm_left": t("alert_arm_left"),
   "arm_right": t("alert_arm_right"),
   "can_bus": t("can_bus"),
+  "latency": t("latency"),
 } | tojson }};
 
 const liveAlerts = new Map();  // key -> {level: "error" | "warn", text}
