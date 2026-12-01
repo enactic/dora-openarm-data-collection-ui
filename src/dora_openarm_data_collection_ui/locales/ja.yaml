@@ -49,6 +49,7 @@ cam_wrist_left: "手首（左）"
 cam_head_left: "頭部（左）"
 cam_head_right: "頭部（右）"
 cam_ceiling: "天井"
+latency: "遅延"
 leader_stream: "リーダー"
 vr_stream: "VR ストリーム（UDP）"
 

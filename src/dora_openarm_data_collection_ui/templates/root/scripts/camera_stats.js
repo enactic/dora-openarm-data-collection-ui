@@ -1,6 +1,9 @@
 const FPS_ERROR = 20;
 const JITTER_WARN_MS = 10;
 const JITTER_ERROR_MS = 30;
+// Receipt time minus the frame's dora timestamp: transport and queue delay.
+const LATENCY_WARN_MS = 50;
+const LATENCY_ERROR_MS = 100;
 
 eventSource.addEventListener("camera-stats", (e) => {
   const stats = JSON.parse(e.data);
@@ -16,16 +19,23 @@ eventSource.addEventListener("camera-stats", (e) => {
     if (!row) continue;
     const fpsEl = row.querySelector(".cam-fps");
     const jitterEl = row.querySelector(".cam-jitter");
+    const latencyEl = row.querySelector(".cam-latency");
+    latencyEl.classList.remove("warn", "error");
     if (!s || s.fps <= 0) {
-      fpsEl.textContent = "-- Hz";
-      jitterEl.textContent = "Δ -- ms";
+      fpsEl.textContent = "--";
+      jitterEl.textContent = "--";
+      latencyEl.textContent = "--";
       row.classList.add("stale");
       row.classList.remove("warn", "error");
       continue;
     }
     row.classList.remove("stale");
-    fpsEl.textContent = s.fps.toFixed(1) + " Hz";
-    jitterEl.textContent = "Δ " + s.jitter_ms.toFixed(1) + " ms";
+    // Units are in the header row.
+    fpsEl.textContent = s.fps.toFixed(1);
+    jitterEl.textContent = s.jitter_ms.toFixed(1);
+    latencyEl.textContent = s.latency_ms.toFixed(0);
+    if (s.latency_ms > LATENCY_ERROR_MS) latencyEl.classList.add("error");
+    else if (s.latency_ms > LATENCY_WARN_MS) latencyEl.classList.add("warn");
     const isError = s.fps < FPS_ERROR || s.jitter_ms > JITTER_ERROR_MS;
     const isWarn = !isError && s.jitter_ms > JITTER_WARN_MS;
     row.classList.toggle("error", isError);

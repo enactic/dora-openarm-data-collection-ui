@@ -83,21 +83,36 @@
   align-items: baseline;
   font-size: 13px;
 }
+/* Cameras add a latency column, with the units in a header row. */
+.stat-head,
+.stat-row[data-cam] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px 36px 60px;
+  gap: 8px;
+}
+.stat-head { font-size: 10px; color: #666; text-align: right; white-space: nowrap; }
+.stat-row[data-cam] .cam-fps,
+.stat-row[data-cam] .cam-jitter { min-width: 0; }
 .stat-row .cam-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .stat-row .cam-fps,
-.stat-row .cam-jitter { text-align: right; white-space: nowrap; }
+.stat-row .cam-jitter,
+.stat-row .cam-latency { text-align: right; white-space: nowrap; }
 /* Wide enough for "60.0 Hz" and "Δ 10.0 ms", so the columns line up. */
 .stat-row .cam-fps { min-width: 64px; color: var(--ok); }
 .stat-row .cam-jitter { min-width: 72px; color: var(--muted); }
+.stat-row .cam-latency { color: var(--muted); }
+.stat-row .cam-latency.warn,
 .stat-row.warn .cam-jitter { color: var(--warn); }
+.stat-row .cam-latency.error { color: var(--bad); }
 .stat-row.error .cam-fps,
 .stat-row.error .cam-jitter { color: var(--bad); }
 .stat-row.stale .cam-fps,
-.stat-row.stale .cam-jitter { color: var(--stale); }
+.stat-row.stale .cam-jitter,
+.stat-row.stale .cam-latency { color: var(--stale); }
 .device-name { color: var(--muted); margin-left: 6px; }
 
 /* --- Motor temperatures ---------------------------------------- */
