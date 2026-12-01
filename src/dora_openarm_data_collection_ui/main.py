@@ -27,6 +27,7 @@ from collections.abc import AsyncIterable
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
+from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 import os
 import pathlib
@@ -179,6 +180,39 @@ VR_RECEIVE_TIMES_INPUTS = ("vr_receive_times", "vr_recv_ts")
 
 VR_TIMESTAMP_WINDOW = 120  # ~1.6 s of history at 72 Hz
 VR_STALE_AFTER_S = 1.0
+
+# The cell lifter (dora-openarm-cell-lifter). `elevation_observation` is its
+# height in mm; the panel shows once one has arrived. `lifter_command` drives
+# it like its joystick: "lifter-up" / "lifter-down" move it until
+# "lifter-stop".
+#
+# The buttons are for a KER leader only. A VR leader moves the lifter with
+# its stick, which it sends with every packet, so a resting stick would
+# cancel a move from the page at once.
+LIFTER_OBSERVATION_INPUT = "elevation_observation"
+LIFTER_COMMANDS = {"up": "lifter-up", "down": "lifter-down", "stop": "lifter-stop"}
+LIFTER_STALE_AFTER_S = 1.0
+# The page repeats up/down every 200 ms while a button is held. When the
+# repeats stop (the browser closed mid-press), the lifter is stopped here
+# instead of running to the end of its stroke.
+LIFTER_HOLD_TIMEOUT_S = 0.6
+LIFTER_WATCHDOG_INTERVAL_S = 0.05
+
+
+@dataclasses.dataclass
+class Lifter:
+    """The lifter's last height and the page's move, if any."""
+
+    elevation_mm: float | None = None
+    updated_at: float = 0.0
+    # "up" or "down" while a button is held, else None.
+    moving: str | None = None
+    hold_until: float = 0.0
+
+
+# Only touched on the event loop (async routes, the dora loop and the
+# watchdog), so it needs no lock.
+lifter = Lifter()
 
 
 @dataclasses.dataclass
@@ -448,6 +482,8 @@ def next_task():
 
 def _command_start():
     """Start a new episode."""
+    # The height is set between episodes, never while recording.
+    _stop_lifter_if_moving()
     node.send_output(
         "command",
         pa.array(["start"]),
@@ -606,6 +642,8 @@ def _root(request: Request):
                 code: messages[code]["language_name"] for code in sorted(messages)
             },
             "t": t,
+            # Rendered too, so the panel doesn't pop in after the reload.
+            "lifter": _lifter_snapshot(),
             # Display only. The recorder uses `prompt`.
             "task_title": _task_title(tasks[state.task_index], language),
             # Keep ?lang= after a form is submitted.
@@ -779,6 +817,102 @@ def _errors_snapshot(language) -> list:
     ]
 
 
+def _lifter_controls_enabled():
+    """Whether the page may move the lifter: only under a KER leader."""
+    return KER_POSITION_INPUT in seen_inputs
+
+
+def _lifter_snapshot() -> dict:
+    """Return the lifter's height (None if stale) and whether it's shown."""
+    fresh = time.monotonic() - lifter.updated_at <= LIFTER_STALE_AFTER_S
+    return {
+        "present": LIFTER_OBSERVATION_INPUT in seen_inputs,
+        "elevation_mm": lifter.elevation_mm if fresh else None,
+        "controls": _lifter_controls_enabled(),
+    }
+
+
+def _update_lifter_elevation(value) -> None:
+    """Record the lifter's height (mm) from `elevation_observation`."""
+    try:
+        lifter.elevation_mm = float(value[0].as_py())
+    except (IndexError, TypeError, ValueError):
+        return
+    lifter.updated_at = time.monotonic()
+
+
+def _send_lifter_command(direction):
+    """Send a lifter command and return whether it went out.
+
+    A failure is shown in the errors panel instead of raised: this also
+    runs before every start, which must work without `lifter_command`.
+    """
+    try:
+        node.send_output("lifter_command", pa.array([LIFTER_COMMANDS[direction]]))
+    except Exception as error:  # dora raises plain exceptions here.
+        _record_error("ui", key="lifter_command_failed", values={"error": error})
+        return False
+    return True
+
+
+def _command_lifter(direction):
+    """Move the lifter "up" or "down" until "stop" or the hold runs out.
+
+    A repeated up/down only extends the hold. The lifter is told again only
+    when the direction changes.
+    """
+    if direction == "stop":
+        # Only a move this page started. Otherwise, a stop would zero a VR
+        # leader's stick for a moment.
+        _stop_lifter_if_moving()
+        return
+    lifter.hold_until = time.monotonic() + LIFTER_HOLD_TIMEOUT_S
+    if lifter.moving == direction:
+        return
+    # Moving only once the command is out, so a failed send leaves nothing
+    # to stop.
+    if _send_lifter_command(direction):
+        lifter.moving = direction
+
+
+def _stop_lifter_if_moving(expired_only=False):
+    """Stop the page's move if one is going.
+
+    With `expired_only`, only once its hold has run out.
+    """
+    if lifter.moving is None:
+        return
+    if expired_only and time.monotonic() <= lifter.hold_until:
+        return
+    lifter.moving = None
+    _send_lifter_command("stop")
+
+
+async def _lifter_watchdog():
+    """Stop the lifter when the page holding a button stops saying so."""
+    while state.running:
+        _stop_lifter_if_moving(expired_only=True)
+        await asyncio.sleep(LIFTER_WATCHDOG_INTERVAL_S)
+    _stop_lifter_if_moving()
+
+
+@app.post("/lifter/{direction}")
+async def _lifter(direction: str):
+    """Move the lifter while a button is held: up / down, repeated, then stop.
+
+    Refused while recording, so the height never changes in an episode,
+    and without a KER leader. "stop" is always accepted.
+    """
+    if direction not in LIFTER_COMMANDS:
+        return JSONResponse({"accepted": False, "reason": "unknown"}, 404)
+    if direction != "stop" and not _lifter_controls_enabled():
+        return JSONResponse({"accepted": False, "reason": "not-ker"}, 409)
+    if direction != "stop" and state.collecting:
+        return JSONResponse({"accepted": False, "reason": "collecting"}, 409)
+    _command_lifter(direction)
+    return {"accepted": True}
+
+
 @app.get("/events", response_class=EventSourceResponse)
 async def _events(request: Request) -> AsyncIterable[ServerSentEvent]:
     """Push everything the page shows over one stream.
@@ -812,6 +946,7 @@ async def _events(request: Request) -> AsyncIterable[ServerSentEvent]:
             yield ServerSentEvent(event="vr-stats", data=_vr_stats_snapshot())
             yield ServerSentEvent(event="ker-stats", data=_ker_stats_snapshot())
             yield ServerSentEvent(event="arm-health", data=_arm_health_snapshot())
+            yield ServerSentEvent(event="lifter", data=_lifter_snapshot())
         async with _state_changed:
             try:
                 await asyncio.wait_for(
@@ -960,6 +1095,10 @@ async def _process_dora_events(server):
                 )
                 _update_arm_health(side, event["value"])
                 continue
+            if event_id == LIFTER_OBSERVATION_INPUT:
+                # Store only, like the arms; /events samples it.
+                _update_lifter_elevation(event["value"])
+                continue
             if event_id in VR_RECEIVE_TIMES_INPUTS:
                 for ts_ns in event["value"].to_pylist():
                     _update_vr_stats(float(ts_ns) / 1e9)
@@ -993,6 +1132,7 @@ async def _main_async():
 
     task_uvicorn = asyncio.create_task(_main_uvicorn(server))
     task_dora = asyncio.create_task(_main_dora(server))
+    task_lifter = asyncio.create_task(_lifter_watchdog())
 
     await task_uvicorn
     # Process may linger when dora exits via SIGTERM,
@@ -1001,6 +1141,7 @@ async def _main_async():
     # so that _main_dora() also exits.
     state.running = False
     await task_dora
+    await task_lifter
 
 
 def main():

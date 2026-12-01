@@ -78,3 +78,11 @@ can_bus: "CAN バス"
 
 # Overlays
 cooldown: "収録開始直後のため、少し待ってください"
+
+# Lifter
+lifter: "リフター"
+lifter_up: "▲ 上げる"
+lifter_down: "▼ 下げる"
+lifter_hold_to_move: "押している間だけ動きます"
+lifter_locked: "収録中は動かせません"
+lifter_command_failed: "リフターに指示を送れません: {error}"

@@ -19,6 +19,15 @@ Tasks in the metadata may have `prompt_<language>` such as `prompt_ja`. It's
 shown instead of `prompt` in that language. Its parent language is also used
 such as `prompt_zh` for `zh-TW`. The recorder still uses `prompt`.
 
+## Cell lifter
+
+When the dataflow sends `elevation_observation` (dora-openarm-cell-lifter's
+height in mm), the key bar shows the height. Under a KER leader it also shows
+▲ Up / ▼ Down buttons, which move the lifter through `lifter_command` only
+while held, and not while recording. A VR leader moves the lifter with its
+stick instead. A held move is stopped if the page stops repeating it for
+0.6 s, such as when the browser closes mid-press.
+
 ## Errors
 
 The errors panel below the task shows:
