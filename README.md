@@ -19,6 +19,32 @@ Tasks in the metadata may have `prompt_<language>` such as `prompt_ja`. It's
 shown instead of `prompt` in that language. Its parent language is also used
 such as `prompt_zh` for `zh-TW`. The recorder still uses `prompt`.
 
+## Task details
+
+A task may also have these fields, shown under its prompt in this order.
+Each one may have `<field>_<language>` such as `setup_ja`, used like
+`prompt_<language>`. Line breaks are kept, so write long text with `|-`.
+
+| Field | Shown as |
+|---|---|
+| `description` | Plain text |
+| `caution` | "Caution", highlighted |
+| `skip` | "Skip when", highlighted |
+| `setup` | "Preparation" |
+| `done` | "Done when" |
+| `reset` | "Before the next round", small |
+
+```yaml
+tasks:
+  - prompt: Put the cup on the plate
+    setup: Put the cup on the left side of the table.
+    done: The cup is on the plate.
+    caution: |-
+      Don't hit the plate.
+      Hold the cup by its handle.
+    setup_ja: カップをテーブルの左側に置く。
+```
+
 ## Cell lifter
 
 When the dataflow sends `elevation_observation` (dora-openarm-cell-lifter's

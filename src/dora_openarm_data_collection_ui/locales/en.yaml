@@ -48,6 +48,13 @@ key_quit: "Quit"
 # The key to hold for the action.
 hold: "Hold {key}"
 
+# Labels of the task's fields.
+task_caution: "Caution"
+task_skip: "Skip when"
+task_setup: "Preparation"
+task_done: "Done when"
+task_reset: "Before the next round"
+
 # Streams
 cameras: "Camera streams"
 cam_wrist_right: "wrist R"

@@ -581,17 +581,45 @@ def _find_language(tag):
     return None
 
 
-def _task_title(task, language):
-    """Return the task's prompt in the language if it has one.
+def _task_text(task, key, language):
+    """Return the task's text for the key in the language if it has one.
 
     The most specific one is used: prompt_zh-TW, prompt_zh and then prompt.
     """
-    prompts = {str(key).lower(): value for key, value in task.items()}
+    texts = {str(name).lower(): value for name, value in task.items()}
     for parent in _parent_languages(language):
-        prompt = prompts.get(f"prompt_{parent}")
-        if prompt:
-            return prompt
-    return task["prompt"]
+        text = texts.get(f"{key}_{parent}")
+        if text:
+            return text
+    return task.get(key)
+
+
+def _task_title(task, language):
+    """Return the task's prompt in the language if it has one."""
+    return _task_text(task, "prompt", language)
+
+
+# Optional task fields shown under the prompt, in this order, with the kind
+# that colors them: "warn" must not be missed, "setup" is how the scene
+# starts, "done" is when to stop and "reset" is for between rounds.
+TASK_SECTIONS = (
+    ("description", ""),
+    ("caution", "warn"),
+    ("skip", "warn"),
+    ("setup", "setup"),
+    ("done", "done"),
+    ("reset", "reset"),
+)
+
+
+def _task_sections(task, language):
+    """Return the sections that the task has, in the language."""
+    sections = []
+    for field, kind in TASK_SECTIONS:
+        text = _task_text(task, field, language)
+        if text:
+            sections.append({"field": field, "kind": kind, "text": str(text)})
+    return sections
 
 
 def _language(request):
@@ -646,6 +674,7 @@ def _root(request: Request):
             "lifter": _lifter_snapshot(),
             # Display only. The recorder uses `prompt`.
             "task_title": _task_title(tasks[state.task_index], language),
+            "task_sections": _task_sections(tasks[state.task_index], language),
             # Keep ?lang= after a form is submitted.
             "url_for": lambda name: _url_for(request, name),
             "state": state,
