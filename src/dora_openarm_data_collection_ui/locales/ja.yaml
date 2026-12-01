@@ -67,6 +67,14 @@ errors_title: "エラーが発生しています"
 errors_hint: "収録を続ける前に内容を確認してください。解消しない場合は、下の内容を担当者に伝えてください。"
 clear_errors: "エラー表示を消す"
 node_failed: "ノード {node} が異常終了しました: {error}"
+# Warnings from the streams and the arms.
+check_title: "確認してください"
+not_received: "届いていません"
+camera_not_received: "届いていません（USB を確認してください）"
+alert_camera: "カメラ"
+alert_arm_left: "左アーム"
+alert_arm_right: "右アーム"
+can_bus: "CAN バス"
 
 # Overlays
 cooldown: "収録開始直後のため、少し待ってください"

@@ -6,8 +6,9 @@ eventSource.addEventListener("errors", (e) => {
   if (e.data === lastErrors) return;
   lastErrors = e.data;
   const errors = JSON.parse(e.data);
-  document.getElementById("errors").hidden = errors.length === 0;
-  document.getElementById("error-mark").hidden = errors.length === 0;
+  hasServerErrors = errors.length > 0;
+  document.getElementById("server-errors").hidden = !hasServerErrors;
+  renderErrorsPanel();
   document.getElementById("error-list").replaceChildren(
     ...errors.map((error) => {
       const meta = document.createElement("span");

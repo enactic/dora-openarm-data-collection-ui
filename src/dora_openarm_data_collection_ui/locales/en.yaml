@@ -73,6 +73,14 @@ errors_title: "Errors"
 errors_hint: "Check these before you go on recording. If they don't go away, tell the person in charge about them."
 clear_errors: "Clear errors"
 node_failed: "Node {node} failed: {error}"
+# Warnings from the streams and the arms.
+check_title: "Check these"
+not_received: "not received"
+camera_not_received: "not received (check the USB cable)"
+alert_camera: "Camera"
+alert_arm_left: "Left arm"
+alert_arm_right: "Right arm"
+can_bus: "CAN bus"
 
 # Overlays
 cooldown: "Recording too short — hold on a sec"

@@ -5,6 +5,11 @@ const VR_JITTER_ERROR_MS = 30;
 eventSource.addEventListener("vr-stats", (e) => {
   const s = JSON.parse(e.data);
   document.getElementById("vr-panel").hidden = !s.present;
+  if (s.present) {
+    setRateAlert("vr", "VR", s, VR_FPS_ERROR, VR_JITTER_WARN_MS, VR_JITTER_ERROR_MS);
+  } else {
+    setAlert("vr", null);
+  }
   const row = document.querySelector('[data-vr="vr_rx"]');
   if (!row) return;
   const fpsEl = row.querySelector(".cam-fps");
@@ -32,6 +37,13 @@ const KER_JITTER_ERROR_MS = 30;
 eventSource.addEventListener("ker-stats", (e) => {
   const s = JSON.parse(e.data);
   document.getElementById("ker-panel").hidden = !s.present;
+  if (s.present) {
+    setRateAlert(
+      "ker", "KER", s, KER_FPS_ERROR, KER_JITTER_WARN_MS, KER_JITTER_ERROR_MS,
+    );
+  } else {
+    setAlert("ker", null);
+  }
   const row = document.querySelector('[data-ker="ker_rx"]');
   if (!row) return;
   const name = document.querySelector("#ker-panel .device-name");

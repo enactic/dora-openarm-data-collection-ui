@@ -64,6 +64,14 @@
   overflow-wrap: anywhere;
 }
 .error-list .meta { color: var(--muted); }
+/* Warnings from the streams and the arms (see alerts.js). With warnings
+   only, the panel is yellow. */
+#live-alerts:empty { display: none; }
+.error-list li.warn { color: var(--warn); border-color: var(--warn); }
+.errors.warn-only { border-color: var(--warn); }
+.errors.warn-only .title { color: var(--warn); }
+.error-mark.warn { color: var(--warn); }
+.server-errors { display: flex; flex-direction: column; gap: 4px; }
 .clear-errors {
   margin-top: 4px;
   padding: 2px 10px;
