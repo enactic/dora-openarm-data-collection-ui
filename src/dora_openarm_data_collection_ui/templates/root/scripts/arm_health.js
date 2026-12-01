@@ -42,6 +42,29 @@ const setBusBadge = (panel, bus) => {
   if (bus.severity !== "unknown") badge.classList.add(bus.severity);
 };
 
+// The follower reports its state at the leader's rate (250 Hz).
+const ARM_FPS_ERROR = 100;
+const ARM_JITTER_WARN_MS = 10;
+const ARM_JITTER_ERROR_MS = 30;
+
+const setArmRate = (panel, s) => {
+  const el = panel.querySelector(".arm-rate");
+  if (!el) return;
+  el.classList.remove("warn", "error", "stale");
+  if (!s.fps) {
+    el.textContent = "-- Hz";
+    el.classList.add("stale");
+    return;
+  }
+  el.textContent =
+    s.fps.toFixed(0) + " Hz \u0394 " + s.jitter_ms.toFixed(1) + " ms";
+  if (s.fps < ARM_FPS_ERROR || s.jitter_ms > ARM_JITTER_ERROR_MS) {
+    el.classList.add("error");
+  } else if (s.jitter_ms > ARM_JITTER_WARN_MS) {
+    el.classList.add("warn");
+  }
+};
+
 // Joints are named from the data rather than baked into the page. The
 // last axis is always the gripper -- OpenArm's motor count is fixed
 // whether it is driven in POS_FORCE or MIT mode, so this does not
@@ -79,6 +102,7 @@ eventSource.addEventListener("arm-health", (e) => {
       s.motor_status?.length ?? 0,
     );
     syncRows(panel, count);
+    setArmRate(panel, s);
     setBusBadge(panel, s.bus);
     for (const row of panel.querySelectorAll(".temp-row")) {
       const i = Number(row.dataset.joint);

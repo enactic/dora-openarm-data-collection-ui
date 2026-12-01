@@ -126,6 +126,11 @@
 .arm-temps .mstatus.enabled { color: var(--ok); }
 .arm-temps .mstatus.fault { color: var(--bad); font-weight: bold; }
 .arm-temps .mstatus.silent { color: #f90; font-weight: bold; }
+/* The rate of the arm's state messages. */
+.arm-rate { font-size: 12px; color: var(--ok); margin-left: 8px; }
+.arm-rate.warn { color: var(--warn); }
+.arm-rate.error { color: var(--bad); }
+.arm-rate.stale { color: var(--stale); }
 /* Bus state is a property of the whole interface: one badge per arm,
    showing only the heaviest condition. */
 .bus-badge { font-size: 12px; color: var(--muted); margin-left: 8px; }

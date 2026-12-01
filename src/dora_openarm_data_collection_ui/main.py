@@ -21,6 +21,7 @@ from contextlib import asynccontextmanager
 import dataclasses
 import datetime
 import dora
+import itertools
 import json
 from collections.abc import AsyncIterable
 from fastapi import FastAPI, Request
@@ -149,6 +150,11 @@ ARM_STATE_INPUTS = {"arm_state_right": "right", "arm_state_left": "left"}
 # so a follower that stopped answering does not look merely cool.
 ARM_TEMPERATURE_STALE_AFTER_S = 3.0
 
+# Each arm's state rate stands in for the CAN loop's timing, since nothing
+# measures that directly. ~1 s of history at 250 Hz.
+ARM_STATE_TIMESTAMP_WINDOW = 250
+ARM_STATE_STALE_AFTER_S = 1.0
+
 # Shortest gap between two parses of an arm's state. The arms report at the
 # leader's rate and the browser is fed every 500 ms, so converting every
 # message out of Arrow would be ~50x more work than anyone can see.
@@ -225,6 +231,10 @@ class ArmHealth:
 arm_health: dict[str, ArmHealth] = {
     side: ArmHealth() for side in ARM_STATE_INPUTS.values()
 }
+arm_state_timestamps: dict[str, collections.deque] = {
+    side: collections.deque(maxlen=ARM_STATE_TIMESTAMP_WINDOW)
+    for side in ARM_STATE_INPUTS.values()
+}
 
 # Bus counters worth surfacing, worst last: the badge shows the heaviest one
 # that moved, so the order here is the severity order.
@@ -276,6 +286,30 @@ def _update_camera_stats(event_id: str, ts_s: float) -> None:
         ts_s,
         CAMERA_STALE_AFTER_S,
     )
+
+
+def _add_arm_state_arrival(side: str, ts_s: float) -> None:
+    """Record when one arm's state arrived.
+
+    Only appended here: the arms report at 250 Hz, so the rate is worked
+    out when a snapshot is taken instead.
+    """
+    series = arm_state_timestamps[side]
+    if series and ts_s - series[-1] > ARM_STATE_STALE_AFTER_S:
+        series.clear()
+    series.append(ts_s)
+
+
+def _arm_state_rate(side: str, now: float) -> tuple[float, float]:
+    """Return one arm's state rate in Hz and jitter in ms, or 0s if stale."""
+    series = arm_state_timestamps[side]
+    if len(series) < 2 or now - series[-1] > ARM_STATE_STALE_AFTER_S:
+        return 0.0, 0.0
+    span = series[-1] - series[0]
+    if span <= 0:
+        return 0.0, 0.0
+    gaps = [current - previous for previous, current in itertools.pairwise(series)]
+    return (len(series) - 1) / span, (max(gaps) - min(gaps)) * 1e3
 
 
 def _update_arm_health(side: str, value) -> None:
@@ -700,8 +734,11 @@ def _arm_health_snapshot() -> dict:
         fresh = health.updated_at and now - health.updated_at <= (
             ARM_TEMPERATURE_STALE_AFTER_S
         )
+        fps, jitter_ms = _arm_state_rate(side, now)
         snapshot[side] = {
             "present": f"arm_state_{side}" in seen_inputs,
+            "fps": fps,
+            "jitter_ms": jitter_ms,
             "mos": health.mos if fresh else [],
             "rotor": health.rotor if fresh else [],
             "motor_status": health.motor_status if fresh else [],
@@ -902,7 +939,11 @@ async def _process_dora_events(server):
             if event_id in ARM_STATE_INPUTS:
                 # Store only. Notifying here would push an SSE frame 250
                 # times a second per arm; /arm-health samples instead.
-                _update_arm_health(ARM_STATE_INPUTS[event_id], event["value"])
+                side = ARM_STATE_INPUTS[event_id]
+                _add_arm_state_arrival(
+                    side, _event_ts_to_seconds(event["metadata"].get("timestamp"))
+                )
+                _update_arm_health(side, event["value"])
                 continue
             if event_id in VR_RECEIVE_TIMES_INPUTS:
                 for ts_ns in event["value"].to_pylist():
