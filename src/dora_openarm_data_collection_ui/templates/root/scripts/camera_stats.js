@@ -20,6 +20,13 @@ eventSource.addEventListener("camera-stats", (e) => {
       !row.hidden && s.fps <= 0 ? "error" : null,
       `${ALERT_TEXT.camera} ${name}: ${ALERT_TEXT.camera_not_received}`,
     );
+    // Latency is a mean over the window, so it doesn't flap like jitter.
+    // The text has no number, so the list isn't rebuilt every update.
+    setAlert(
+      "camera-latency:" + row.dataset.cam,
+      !row.hidden && s.fps > 0 && s.latency_ms > LATENCY_ERROR_MS ? "warn" : null,
+      `${ALERT_TEXT.camera} ${name}: ${ALERT_TEXT.latency} > ${LATENCY_ERROR_MS} ms`,
+    );
   }
   document.getElementById("camera-panel").hidden =
     Object.keys(stats).length === 0;

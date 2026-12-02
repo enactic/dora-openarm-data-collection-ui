@@ -89,11 +89,19 @@ const syncRows = (panel, count) => {
   }
 };
 
-// The bus, a motor over TEMP_WARM_MAX and the motors' own faults are
-// listed with the errors.
+// The bus, a slow or jittery state stream, a motor over TEMP_WARM_MAX and
+// the motors' own faults are listed with the errors.
 const setArmAlerts = (side, s) => {
   const arm = side === "left" ? ALERT_TEXT.arm_left : ALERT_TEXT.arm_right;
   const key = (kind) => `arm:${side}:${kind}`;
+  // A stream that stopped isn't listed: the arm may be stopped on purpose.
+  if (s.present && s.fps > 0) {
+    setRateAlert(
+      key("rate"), arm, s, ARM_FPS_ERROR, ARM_JITTER_WARN_MS, ARM_JITTER_ERROR_MS,
+    );
+  } else {
+    setAlert(key("rate"), null);
+  }
   const severity = s.present ? s.bus?.severity : null;
   setAlert(
     key("bus"),
