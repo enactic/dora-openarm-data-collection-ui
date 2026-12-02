@@ -3,6 +3,7 @@
    of the button too. -#}
 <div class="bar">
 {% include "root/languages.html" %}
+{% include "root/right/lifter.html" %}
 
   {% if state.collecting -%}
     <form class="key go" id="finish-form" action="{{ url_for("_success") }}" method="post">

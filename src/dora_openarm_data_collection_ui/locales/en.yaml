@@ -97,3 +97,11 @@ can_bus: "CAN bus"
 
 # Overlays
 cooldown: "Recording too short — hold on a sec"
+
+# Lifter
+lifter: "Lifter"
+lifter_up: "▲ Up"
+lifter_down: "▼ Down"
+lifter_hold_to_move: "Moves only while held"
+lifter_locked: "Locked while recording"
+lifter_command_failed: "Cannot send a command to the lifter: {error}"

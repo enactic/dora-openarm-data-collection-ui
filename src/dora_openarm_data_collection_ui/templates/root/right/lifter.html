@@ -1,0 +1,15 @@
+{# The cell lifter's height, and buttons to move it under a KER leader
+   (see LIFTER_COMMANDS in main.py). Shown once a height has arrived. -#}
+<div class="lifter-panel" id="lifter-panel"{% if not lifter.present %} hidden{% endif %}>
+  <span class="label">{{ t("lifter") }}</span>
+  <span class="lifter-height mono{% if lifter.elevation_mm is none %} stale{% endif %}">
+    <span id="lifter-elevation">{{ "%.1f" | format(lifter.elevation_mm) if lifter.elevation_mm is not none else "--" }}</span> mm
+  </span>
+  <span class="lifter-buttons"{% if not lifter.controls %} hidden{% endif %}>
+    {% for direction, label in [("up", t("lifter_up")), ("down", t("lifter_down"))] -%}
+      <button type="button" class="lifter-btn" data-lifter="{{ direction }}"
+              {%- if state.collecting %} disabled{% endif %}>{{ label }}</button>
+    {% endfor -%}
+    <span class="note">{{ t("lifter_locked") if state.collecting else t("lifter_hold_to_move") }}</span>
+  </span>
+</div>
