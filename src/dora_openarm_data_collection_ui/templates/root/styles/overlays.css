@@ -16,3 +16,20 @@
 @media (prefers-reduced-motion: reduce) {
   .cooldown-toast { transition: none; }
 }
+
+/* Covers the whole page: nothing on it works without the connection. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(17, 17, 17, 0.94);
+}
+.overlay .title { font-size: 24px; font-weight: bold; color: var(--bad); }
+.overlay .hint { max-width: 640px; line-height: 1.7; }

@@ -173,8 +173,10 @@ def _record_error(source, message="", key=None, values=None):
 
 _state_changed = asyncio.Condition()
 
-# Monotonically incremented on every state change.
-state_version = 0
+# Monotonically incremented on every state change. It starts from the
+# start time, not 0. So a page of the previous run of this node never
+# has the same version and is reloaded when it connects to this run.
+state_version = time.time_ns()
 
 
 CAMERA_INPUTS = (

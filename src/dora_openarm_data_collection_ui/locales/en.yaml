@@ -97,6 +97,8 @@ can_bus: "CAN bus"
 
 # Overlays
 cooldown: "Recording too short — hold on a sec"
+connection_lost_title: "Data collection isn't running"
+connection_lost_hint: "This screen lost its connection to the data collection. It may have ended or crashed. This screen comes back by itself when the data collection starts again."
 
 # Lifter
 lifter: "Lifter"

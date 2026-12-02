@@ -91,6 +91,8 @@ can_bus: "CAN バス"
 
 # Overlays
 cooldown: "収録開始直後のため、少し待ってください"
+connection_lost_title: "データ収集が動いていません"
+connection_lost_hint: "この画面とデータ収集の接続が切れました。データ収集が終了したか、異常終了した可能性があります。データ収集が再び起動すると、この画面は自動で元に戻ります。"
 
 # Lifter
 lifter: "リフター"
