@@ -1,0 +1,16 @@
+{# The task's reference videos, muted so that the browser lets them
+   autoplay. Several are shown two per row. -#}
+{% if reference_videos -%}
+<section class="sec task-reference">
+  <div class="label">{{ t("reference_videos") }}</div>
+  <div class="task-reference-videos{{ " grid" if reference_videos | length > 1 }}">
+    {% for video in reference_videos -%}
+    <video src="{{ video }}" autoplay muted loop playsinline controls preload="auto"></video>
+    {% endfor -%}
+  </div>
+</section>
+{% elif reference_missing -%}
+<section class="sec">
+  <div class="note">{{ t("reference_video_not_found", video=reference_missing) }}</div>
+</section>
+{% endif -%}

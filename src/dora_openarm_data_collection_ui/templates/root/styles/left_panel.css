@@ -167,3 +167,15 @@
 .bus-badge.ok { color: var(--ok); }
 .bus-badge.warn { color: var(--warn); }
 .bus-badge.error { color: var(--bad); }
+
+/* --- Reference videos ------------------------------------------ */
+/* The whole frame, never cropped. */
+.task-reference-videos { display: grid; gap: 4px; }
+.task-reference-videos.grid { grid-template-columns: 1fr 1fr; }
+.task-reference video {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  background: #000;
+  display: block;
+}

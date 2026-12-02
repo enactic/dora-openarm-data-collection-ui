@@ -39,6 +39,8 @@ key_arm_stop: "Pause Arm"
 
 # Task
 task: "Task"
+reference_videos: "Reference videos"
+reference_video_not_found: "Reference video not found: {video}"
 key_success: "Success!"
 key_fail: "Fail!"
 key_cancel: "Cancel!"
