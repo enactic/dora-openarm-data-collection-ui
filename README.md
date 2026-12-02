@@ -63,7 +63,9 @@ tasks:
 ## Cell lifter
 
 When the dataflow sends `elevation_observation` (dora-openarm-cell-lifter's
-height in mm), the key bar shows the height. Under a KER leader it also shows
+height in mm), the key bar shows the height. It shows from the start when the
+metadata's `equipment.embodiments` has `lifter`. Under a KER leader
+(`leader: ker` in the metadata, or once `ker_position` arrives) it also shows
 ▲ Up / ▼ Down buttons, which move the lifter through `lifter_command` only
 while held, and not while recording. A VR leader moves the lifter with its
 stick instead. A held move is stopped if the page stops repeating it for

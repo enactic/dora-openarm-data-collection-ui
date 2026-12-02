@@ -268,7 +268,8 @@ VR_TIMESTAMP_WINDOW = 120  # ~1.6 s of history at 72 Hz
 VR_STALE_AFTER_S = 1.0
 
 # The cell lifter (dora-openarm-cell-lifter). `elevation_observation` is its
-# height in mm; the panel shows once one has arrived. `lifter_command` drives
+# height in mm; the panel shows once one has arrived, or from the start when
+# the metadata's equipment has a lifter. `lifter_command` drives
 # it like its joystick: "lifter-up" / "lifter-down" move it until
 # "lifter-stop".
 #
@@ -299,6 +300,9 @@ class Lifter:
 # Only touched on the event loop (async routes, the dora loop and the
 # watchdog), so it needs no lock.
 lifter = Lifter()
+# From the metadata: whether the robot has a lifter, and the leader.
+lifter_equipped = False
+leader = None
 
 
 @dataclasses.dataclass
@@ -940,14 +944,14 @@ def _errors_snapshot(language) -> list:
 
 def _lifter_controls_enabled():
     """Whether the page may move the lifter: only under a KER leader."""
-    return KER_POSITION_INPUT in seen_inputs
+    return leader == "ker" or KER_POSITION_INPUT in seen_inputs
 
 
 def _lifter_snapshot() -> dict:
     """Return the lifter's height (None if stale) and whether it's shown."""
     fresh = time.monotonic() - lifter.updated_at <= LIFTER_STALE_AFTER_S
     return {
-        "present": LIFTER_OBSERVATION_INPUT in seen_inputs,
+        "present": lifter_equipped or LIFTER_OBSERVATION_INPUT in seen_inputs,
         "elevation_mm": lifter.elevation_mm if fresh else None,
         "controls": _lifter_controls_enabled(),
     }
@@ -1472,6 +1476,10 @@ def main():
         reference_video_dir = args.reference_video_dir.expanduser()
     global task_set
     task_set = str(metadata.get("task_set") or args.metadata_file.stem)
+    global lifter_equipped, leader
+    embodiments = (metadata.get("equipment") or {}).get("embodiments") or {}
+    lifter_equipped = "lifter" in embodiments
+    leader = metadata.get("leader")
 
     node = dora.Node()
     asyncio.run(_main_async())
