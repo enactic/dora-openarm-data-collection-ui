@@ -52,6 +52,10 @@ task_done: "完了条件"
 task_reset: "次の周の前に"
 
 # Streams
+view_head: "頭部"
+view_wrists: "頭部＋手首"
+view_all: "全カメラ"
+no_signal: "映像なし"
 cameras: "カメラ映像"
 cam_wrist_right: "手首（右）"
 cam_wrist_left: "手首（左）"

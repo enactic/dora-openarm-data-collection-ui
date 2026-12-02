@@ -24,7 +24,7 @@ import dora
 import itertools
 import json
 from collections.abc import AsyncIterable
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.templating import Jinja2Templates
@@ -140,6 +140,41 @@ CAMERA_INPUTS = (
 
 CAMERA_TIMESTAMP_WINDOW = 60
 CAMERA_STALE_AFTER_S = 1.0
+
+# Cameras shown live, by view: one head camera, the head with both wrists,
+# or all five. Only the picked view's cameras are sent, since every camera
+# shown costs browser CPU on the PC that also records.
+CAMERA_VIEWS = {
+    "head": ("camera_head_left",),
+    "wrists": ("camera_head_left", "camera_wrist_left", "camera_wrist_right"),
+    "all": (
+        "camera_head_left",
+        "camera_head_right",
+        "camera_ceiling",
+        "camera_wrist_left",
+        "camera_wrist_right",
+    ),
+}
+CAMERA_VIEW_DEFAULT = "head"
+
+# The live view is a preview, so it is sent slower than the cameras
+# (see --camera-view-fps). 0 turns it off.
+camera_view_fps = 10.0
+
+# The newest JPEG of each camera, kept as the Arrow array it arrived in.
+# It becomes bytes only when it is sent, so storing every frame is free.
+latest_frames: dict[str, pa.Array] = {}
+# Bumped on every stored frame, so a sender can skip the one it sent.
+frame_seq: dict[str, int] = {name: 0 for name in CAMERA_INPUTS}
+# When each camera's last frame was received (time.monotonic()). Receipt
+# time, not the dora timestamp, so a busy event loop cannot make a working
+# camera look silent.
+frame_received_at: dict[str, float] = {}
+# A tile shows "No signal" once its camera has sent nothing for this long.
+CAMERA_VIEW_SILENT_AFTER_S = 2.0
+# How often /cameras repeats which cameras are live, so a tile turns to
+# "No signal" without a frame to tell it.
+CAMERA_VIEW_STATUS_INTERVAL_S = 0.5
 
 # dora-openarm status inputs, one per arm. The input id matches the State field
 ARM_STATUS_INPUTS = ("arm_status_right", "arm_status_left")
@@ -646,6 +681,10 @@ def _root(request: Request):
             "url_for": lambda name: _url_for(request, name),
             "state": state,
             "state_version": state_version,
+            "camera_view_enabled": camera_view_fps > 0,
+            "camera_view_status": _camera_view_status(),
+            "camera_views": CAMERA_VIEWS,
+            "camera_view_default": CAMERA_VIEW_DEFAULT,
         },
     )
 
@@ -1057,6 +1096,7 @@ async def _process_dora_events(server):
                     event_id,
                     _event_ts_to_seconds(event["metadata"].get("timestamp")),
                 )
+                _store_camera_frame(event_id, event["value"], event["metadata"])
                 continue
             if event_id in ARM_STATUS_INPUTS:
                 value = event["value"][0].as_py()
@@ -1101,6 +1141,74 @@ async def _process_dora_events(server):
             await _notify_state_changed()
 
 
+def _store_camera_frame(event_id: str, value, metadata) -> None:
+    """Keep the newest frame of a camera for /cameras."""
+    if camera_view_fps <= 0:
+        return
+    # The browser shows JPEG as is. Anything else would need decoding here.
+    if metadata.get("encoding", "jpeg") not in ("jpeg", "jpg", "jpe"):
+        return
+    latest_frames[event_id] = value
+    frame_seq[event_id] += 1
+    frame_received_at[event_id] = time.monotonic()
+
+
+def _camera_view_status() -> dict[str, bool]:
+    """Whether each camera is delivering, keyed by input id.
+
+    A camera that never sent a frame is left out: this dataflow did not
+    wire it, so its tile stays hidden instead of reading "No signal".
+    """
+    now = time.monotonic()
+    return {
+        name: now - received_at <= CAMERA_VIEW_SILENT_AFTER_S
+        for name, received_at in frame_received_at.items()
+    }
+
+
+@app.websocket("/cameras")
+async def _cameras(websocket: WebSocket):
+    """Push each viewed camera's newest frame and whether it is live.
+
+    `?view=` picks the cameras (CAMERA_VIEWS); the page reconnects when
+    the operator switches views.
+
+    A frame is a binary message: the camera's name, a newline and the
+    JPEG. Every CAMERA_VIEW_STATUS_INTERVAL_S, a text message carries
+    _camera_view_status() as JSON for every camera, shown or not, so the
+    other views' tabs can warn about a silent camera.
+
+    A WebSocket, not /events: frames are binary, and WebSockets don't
+    count toward the browser's 6 connections per host. Only the newest
+    frame is sent, so a slow browser skips frames instead of piling them
+    up in this node, whose event loop also serves dora.
+    """
+    await websocket.accept()
+    if camera_view_fps <= 0:
+        await websocket.close()
+        return
+    view = websocket.query_params.get("view", CAMERA_VIEW_DEFAULT)
+    names = CAMERA_VIEWS.get(view, CAMERA_VIEWS[CAMERA_VIEW_DEFAULT])
+    sent = {name: 0 for name in names}
+    status_sent_at = 0.0
+    try:
+        while state.running:
+            now = time.monotonic()
+            if now - status_sent_at >= CAMERA_VIEW_STATUS_INTERVAL_S:
+                status_sent_at = now
+                await websocket.send_text(json.dumps(_camera_view_status()))
+            for name in names:
+                seq = frame_seq[name]
+                if seq == sent[name]:
+                    continue
+                sent[name] = seq
+                jpeg = latest_frames[name].to_numpy(zero_copy_only=False).tobytes()
+                await websocket.send_bytes(name.encode() + b"\n" + jpeg)
+            await asyncio.sleep(1.0 / camera_view_fps)
+    except WebSocketDisconnect:
+        pass
+
+
 async def _main_async():
     config = uvicorn.Config(app, port=port, log_level="info")
     server = uvicorn.Server(config)
@@ -1121,6 +1229,7 @@ def main():
     """Run data collection control Web application."""
     global node
     global tasks
+    global camera_view_fps
 
     parser = argparse.ArgumentParser(description="Record data as OpenArm dataset")
     parser.add_argument(
@@ -1148,7 +1257,14 @@ def main():
         help=f"The port for UI ({default_port})",
         type=int,
     )
+    parser.add_argument(
+        "--camera-view-fps",
+        default=float(os.getenv("CAMERA_VIEW_FPS", camera_view_fps)),
+        help=f"The live camera view's rate, 0 to turn it off ({camera_view_fps:g})",
+        type=float,
+    )
     args = parser.parse_args()
+    camera_view_fps = args.camera_view_fps
     global messages
     messages = load_messages()
     global auto_open

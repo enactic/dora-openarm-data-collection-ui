@@ -58,6 +58,10 @@ task_done: "Done when"
 task_reset: "Before the next round"
 
 # Streams
+view_head: "Head"
+view_wrists: "Head + wrists"
+view_all: "All cameras"
+no_signal: "No signal"
 cameras: "Camera streams"
 cam_wrist_right: "wrist R"
 cam_wrist_left: "wrist L"
