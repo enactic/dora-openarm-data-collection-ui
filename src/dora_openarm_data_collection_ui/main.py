@@ -25,7 +25,7 @@ import itertools
 import json
 from collections.abc import AsyncIterable
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
@@ -35,6 +35,8 @@ import os
 import pathlib
 import pyarrow as pa
 import pydantic
+from starlette.datastructures import Headers
+from starlette.websockets import WebSocketClose
 import threading
 import time
 import urllib.parse
@@ -70,6 +72,50 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=_lifespan)
+
+
+def _from_other_site(scope):
+    """Return whether a request comes from another site's page.
+
+    A Web browser sends `Origin` with every POST and every WebSocket
+    handshake. It must be this UI itself, the same as `Host`. Programs such
+    as `curl` don't send `Origin`, so they still work.
+    """
+    headers = Headers(scope=scope)
+    origin = headers.get("origin")
+    if origin is None:
+        return False
+    return urllib.parse.urlsplit(origin).netloc != headers.get("host")
+
+
+class _RejectOtherSites:
+    """Reject changes and /cameras from other sites' pages (CSRF).
+
+    Without this, any page open in the operator's Web browser could quit
+    the data collection, move the lifter and so on: a Web browser lets a
+    page send a POST to another site and only hides the response from it.
+    It doesn't limit a WebSocket at all, so the page could also watch the
+    cameras.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        websocket = scope["type"] == "websocket"
+        # GET and HEAD only show things.
+        changes = scope["type"] == "http" and scope["method"] not in ("GET", "HEAD")
+        if (websocket or changes) and _from_other_site(scope):
+            if websocket:
+                response = WebSocketClose(code=1008)
+            else:
+                response = PlainTextResponse("Forbidden: another site's page", 403)
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(_RejectOtherSites)
 
 
 @dataclasses.dataclass
