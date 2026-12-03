@@ -267,11 +267,15 @@ VR_RECEIVE_TIMES_INPUTS = ("vr_receive_times", "vr_recv_ts")
 VR_TIMESTAMP_WINDOW = 120  # ~1.6 s of history at 72 Hz
 VR_STALE_AFTER_S = 1.0
 
-# The cell lifter (dora-openarm-cell-lifter). The panel and its buttons show
-# when the hardware has one: the metadata's equipment.embodiments has
-# `lifter` (an OpenArm Cell). `elevation_observation` is its height in mm.
+# The cell lifter (dora-openarm-cell-lifter). The panel shows when the
+# hardware has one: the metadata's equipment.embodiments has `lifter` (an
+# OpenArm Cell). `elevation_observation` is its height in mm.
 # `lifter_command` drives it like its joystick: "lifter-up" / "lifter-down"
 # move it until "lifter-stop".
+#
+# The buttons are for a KER leader only. A VR leader moves the lifter with
+# its stick, which it sends with every packet, so a resting stick would
+# cancel a move from the page at once.
 LIFTER_OBSERVATION_INPUT = "elevation_observation"
 LIFTER_COMMANDS = {"up": "lifter-up", "down": "lifter-down", "stop": "lifter-stop"}
 LIFTER_STALE_AFTER_S = 1.0
@@ -937,13 +941,18 @@ def _errors_snapshot(language) -> list:
     ]
 
 
+def _lifter_controls_enabled():
+    """Whether the page may move the lifter: only under a KER leader."""
+    return KER_POSITION_INPUT in seen_inputs
+
+
 def _lifter_snapshot() -> dict:
     """Return the lifter's height (None if stale) and whether it's shown."""
     fresh = time.monotonic() - lifter.updated_at <= LIFTER_STALE_AFTER_S
     return {
         "present": lifter_equipped,
         "elevation_mm": lifter.elevation_mm if fresh else None,
-        "controls": lifter_equipped,
+        "controls": _lifter_controls_enabled(),
     }
 
 
@@ -1016,12 +1025,12 @@ async def _lifter(direction: str):
     """Move the lifter while a button is held: up / down, repeated, then stop.
 
     Refused while recording, so the height never changes in an episode,
-    and without a lifter. "stop" is always accepted.
+    and without a KER leader. "stop" is always accepted.
     """
     if direction not in LIFTER_COMMANDS:
         return JSONResponse({"accepted": False, "reason": "unknown"}, 404)
-    if direction != "stop" and not lifter_equipped:
-        return JSONResponse({"accepted": False, "reason": "no-lifter"}, 409)
+    if direction != "stop" and not _lifter_controls_enabled():
+        return JSONResponse({"accepted": False, "reason": "not-ker"}, 409)
     if direction != "stop" and state.collecting:
         return JSONResponse({"accepted": False, "reason": "collecting"}, 409)
     _command_lifter(direction)
