@@ -59,12 +59,20 @@
     "hl hl hl hr hr hr" 4fr
     "ce ce wl wl wr wr" 3fr / 1fr 1fr 1fr 1fr 1fr 1fr;
 }
-.camera-tabs { grid-area: bar; display: flex; gap: 4px; }
+.camera-view-head {
+  grid-area: bar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.camera-tabs { display: flex; gap: 4px; }
 .camera-tab {
   background: transparent;
   color: var(--muted);
   border: 1px solid var(--line);
   padding: 2px 12px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .camera-tab:disabled { opacity: 0.3; cursor: default; }

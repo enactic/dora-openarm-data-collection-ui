@@ -1,10 +1,12 @@
-/* In the key bar, between the language menu and the keys. */
+/* In the key bar, between the language menu and the keys, or at the
+   right end of the camera tabs. */
 .lifter-panel {
   margin-right: auto;
   display: flex;
   align-items: center;
   gap: 8px;
 }
+.camera-view-head .lifter-panel { margin: 0 0 0 auto; }
 .lifter-panel[hidden], .lifter-panel [hidden] { display: none; }
 .lifter-height { font-size: 18px; font-weight: bold; white-space: nowrap; }
 .lifter-height.stale { color: var(--stale); }

@@ -1,4 +1,6 @@
 <main class="right">
+{# The lifter goes by the camera tabs when they show, else in the key bar. -#}
+{% set lifter_by_tabs = camera_view_enabled and camera_view_status %}
 {% include "root/right/key_bar.html" %}
 
 {% include "root/right/camera_view.html" %}

@@ -68,6 +68,8 @@ height in mm), the key bar shows the height. Under a KER leader it also shows
 while held, and not while recording. A VR leader moves the lifter with its
 stick instead. A held move is stopped if the page stops repeating it for
 0.6 s, such as when the browser closes mid-press.
+With the live camera view, the lifter sits at the right end of the camera
+tabs instead of in the key bar.
 
 ## Errors
 

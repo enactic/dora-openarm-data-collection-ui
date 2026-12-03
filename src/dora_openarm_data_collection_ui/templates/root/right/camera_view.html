@@ -3,19 +3,22 @@
 {% if camera_view_enabled -%}
 <div class="camera-view" id="camera-view"
      data-view="{{ camera_view_default }}"{% if not camera_view_status %} hidden{% endif %}>
-  <div class="camera-tabs" role="tablist">
-    {% for view, label in [("head", t("view_head")), ("wrists", t("view_wrists")), ("all", t("view_all"))] -%}
-    {% set tab = namespace(wired=false, warn=false) -%}
-    {% for cam in camera_views[view] if cam in camera_view_status -%}
-      {% set tab.wired = true -%}
-      {% if not camera_view_status[cam] %}{% set tab.warn = true %}{% endif -%}
-    {% endfor -%}
-    <button type="button" class="camera-tab" role="tab" data-tab="{{ view }}"
-            data-cams="{{ camera_views[view] | join(" ") }}"
-            {%- if not tab.wired %} disabled{% endif %}>
-      {{ label }}<span class="tab-warn"{% if not tab.warn %} hidden{% endif %}>⚠</span>
-    </button>
-    {% endfor -%}
+  <div class="camera-view-head">
+    <div class="camera-tabs" role="tablist">
+      {% for view, label in [("head", t("view_head")), ("wrists", t("view_wrists")), ("all", t("view_all"))] -%}
+      {% set tab = namespace(wired=false, warn=false) -%}
+      {% for cam in camera_views[view] if cam in camera_view_status -%}
+        {% set tab.wired = true -%}
+        {% if not camera_view_status[cam] %}{% set tab.warn = true %}{% endif -%}
+      {% endfor -%}
+      <button type="button" class="camera-tab" role="tab" data-tab="{{ view }}"
+              data-cams="{{ camera_views[view] | join(" ") }}"
+              {%- if not tab.wired %} disabled{% endif %}>
+        {{ label }}<span class="tab-warn"{% if not tab.warn %} hidden{% endif %}>⚠</span>
+      </button>
+      {% endfor -%}
+    </div>
+    {% if lifter_by_tabs %}{% include "root/right/lifter.html" %}{% endif %}
   </div>
   {% for cam in camera_views["all"] -%}
   <div class="camera-tile{% if camera_view_status.get(cam) == false %} stale{% endif %}"
