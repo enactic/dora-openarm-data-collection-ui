@@ -267,10 +267,10 @@ VR_RECEIVE_TIMES_INPUTS = ("vr_receive_times", "vr_recv_ts")
 VR_TIMESTAMP_WINDOW = 120  # ~1.6 s of history at 72 Hz
 VR_STALE_AFTER_S = 1.0
 
-# The cell lifter (dora-openarm-cell-lifter). `elevation_observation` is its
-# height in mm; the panel shows once one has arrived. `lifter_command` drives
-# it like its joystick: "lifter-up" / "lifter-down" move it until
-# "lifter-stop".
+# The cell lifter (dora-openarm-cell-lifter). The panel shows when the
+# metadata's equipment has one (see has_lifter), as an OpenArm Cell does.
+# `elevation_observation` is its height in mm. `lifter_command` drives it
+# like its joystick: "lifter-up" / "lifter-down" move it until "lifter-stop".
 #
 # The buttons are for a KER leader only. A VR leader moves the lifter with
 # its stick, which it sends with every packet, so a resting stick would
@@ -287,8 +287,9 @@ LIFTER_WATCHDOG_INTERVAL_S = 0.05
 
 @dataclasses.dataclass
 class Lifter:
-    """The lifter's last height and the page's move, if any."""
+    """Whether the robot has the lifter, its last height and the page's move."""
 
+    equipped: bool = False
     elevation_mm: float | None = None
     updated_at: float = 0.0
     # "up" or "down" while a button is held, else None.
@@ -947,7 +948,7 @@ def _lifter_snapshot() -> dict:
     """Return the lifter's height (None if stale) and whether it's shown."""
     fresh = time.monotonic() - lifter.updated_at <= LIFTER_STALE_AFTER_S
     return {
-        "present": LIFTER_OBSERVATION_INPUT in seen_inputs,
+        "present": lifter.equipped,
         "elevation_mm": lifter.elevation_mm if fresh else None,
         "controls": _lifter_controls_enabled(),
     }
@@ -1222,6 +1223,13 @@ def load_metadata(path):
     return metadata
 
 
+def has_lifter(metadata: dict) -> bool:
+    """Return whether the metadata's equipment has a lifter."""
+    equipment = metadata.get("equipment")
+    embodiments = equipment.get("embodiments") if isinstance(equipment, dict) else None
+    return isinstance(embodiments, dict) and "lifter" in embodiments
+
+
 async def _main_uvicorn(server):
     await server.serve()
 
@@ -1472,6 +1480,7 @@ def main():
         reference_video_dir = args.reference_video_dir.expanduser()
     global task_set
     task_set = str(metadata.get("task_set") or args.metadata_file.stem)
+    lifter.equipped = has_lifter(metadata)
 
     node = dora.Node()
     asyncio.run(_main_async())
