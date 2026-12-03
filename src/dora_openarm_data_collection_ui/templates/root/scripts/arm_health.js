@@ -89,6 +89,21 @@ const syncRows = (panel, count) => {
   }
 };
 
+// Silent motors are skipped: their temperature is a stale one.
+const setHottest = (panel, s, count) => {
+  let hottest = null;
+  for (let i = 0; i < count; i++) {
+    if (s.motor_status?.[i] === "SILENT") continue;
+    const celsius = Math.max(s.mos?.[i] ?? -Infinity, s.rotor?.[i] ?? -Infinity);
+    if (celsius > -Infinity && (!hottest || celsius > hottest.celsius)) {
+      hottest = { joint: jointLabel(i, count), celsius };
+    }
+  }
+  const cell = panel.querySelector(".hottest");
+  setTemp(cell, hottest?.celsius);
+  if (hottest) cell.textContent = `${hottest.joint} ${hottest.celsius}°C`;
+};
+
 // The bus, a slow or jittery state stream, a motor over TEMP_WARM_MAX and
 // the motors' own faults are listed with the errors.
 const setArmAlerts = (side, s) => {
@@ -142,6 +157,7 @@ eventSource.addEventListener("arm-health", (e) => {
       s.motor_status?.length ?? 0,
     );
     syncRows(panel, count);
+    setHottest(panel, s, count);
     setArmRate(panel, s);
     setBusBadge(panel, s.bus);
     for (const row of panel.querySelectorAll(".temp-row")) {

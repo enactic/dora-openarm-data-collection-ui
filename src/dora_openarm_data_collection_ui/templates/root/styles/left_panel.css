@@ -170,6 +170,11 @@
 .bus-badge.ok { color: var(--ok); }
 .bus-badge.warn { color: var(--warn); }
 .bus-badge.error { color: var(--bad); }
+/* The hottest motor of the arm, so a glance needs no table. */
+.hottest { font-size: 12px; margin-left: 8px; }
+/* Wrap the title between its parts, not inside one. */
+.arm-temps .temp-side-title { display: flex; flex-wrap: wrap; align-items: baseline; }
+.temp-side-title > span { white-space: nowrap; }
 
 /* --- Reference videos ------------------------------------------ */
 /* The whole frame, never cropped. */
