@@ -267,15 +267,11 @@ VR_RECEIVE_TIMES_INPUTS = ("vr_receive_times", "vr_recv_ts")
 VR_TIMESTAMP_WINDOW = 120  # ~1.6 s of history at 72 Hz
 VR_STALE_AFTER_S = 1.0
 
-# The cell lifter (dora-openarm-cell-lifter). `elevation_observation` is its
-# height in mm; the panel shows once one has arrived, or from the start when
-# the metadata's equipment has a lifter. `lifter_command` drives
-# it like its joystick: "lifter-up" / "lifter-down" move it until
-# "lifter-stop".
-#
-# The buttons are for a KER leader only. A VR leader moves the lifter with
-# its stick, which it sends with every packet, so a resting stick would
-# cancel a move from the page at once.
+# The cell lifter (dora-openarm-cell-lifter). The panel and its buttons show
+# when the hardware has one: the metadata's equipment.embodiments has
+# `lifter` (an OpenArm Cell). `elevation_observation` is its height in mm.
+# `lifter_command` drives it like its joystick: "lifter-up" / "lifter-down"
+# move it until "lifter-stop".
 LIFTER_OBSERVATION_INPUT = "elevation_observation"
 LIFTER_COMMANDS = {"up": "lifter-up", "down": "lifter-down", "stop": "lifter-stop"}
 LIFTER_STALE_AFTER_S = 1.0
@@ -300,9 +296,8 @@ class Lifter:
 # Only touched on the event loop (async routes, the dora loop and the
 # watchdog), so it needs no lock.
 lifter = Lifter()
-# From the metadata: whether the robot has a lifter, and the leader.
+# Whether the metadata's equipment has a lifter (an OpenArm Cell).
 lifter_equipped = False
-leader = None
 
 
 @dataclasses.dataclass
@@ -942,18 +937,13 @@ def _errors_snapshot(language) -> list:
     ]
 
 
-def _lifter_controls_enabled():
-    """Whether the page may move the lifter: only under a KER leader."""
-    return leader == "ker" or KER_POSITION_INPUT in seen_inputs
-
-
 def _lifter_snapshot() -> dict:
     """Return the lifter's height (None if stale) and whether it's shown."""
     fresh = time.monotonic() - lifter.updated_at <= LIFTER_STALE_AFTER_S
     return {
-        "present": lifter_equipped or LIFTER_OBSERVATION_INPUT in seen_inputs,
+        "present": lifter_equipped,
         "elevation_mm": lifter.elevation_mm if fresh else None,
-        "controls": _lifter_controls_enabled(),
+        "controls": lifter_equipped,
     }
 
 
@@ -1026,12 +1016,12 @@ async def _lifter(direction: str):
     """Move the lifter while a button is held: up / down, repeated, then stop.
 
     Refused while recording, so the height never changes in an episode,
-    and without a KER leader. "stop" is always accepted.
+    and without a lifter. "stop" is always accepted.
     """
     if direction not in LIFTER_COMMANDS:
         return JSONResponse({"accepted": False, "reason": "unknown"}, 404)
-    if direction != "stop" and not _lifter_controls_enabled():
-        return JSONResponse({"accepted": False, "reason": "not-ker"}, 409)
+    if direction != "stop" and not lifter_equipped:
+        return JSONResponse({"accepted": False, "reason": "no-lifter"}, 409)
     if direction != "stop" and state.collecting:
         return JSONResponse({"accepted": False, "reason": "collecting"}, 409)
     _command_lifter(direction)
@@ -1476,10 +1466,9 @@ def main():
         reference_video_dir = args.reference_video_dir.expanduser()
     global task_set
     task_set = str(metadata.get("task_set") or args.metadata_file.stem)
-    global lifter_equipped, leader
+    global lifter_equipped
     embodiments = (metadata.get("equipment") or {}).get("embodiments") or {}
     lifter_equipped = "lifter" in embodiments
-    leader = metadata.get("leader")
 
     node = dora.Node()
     asyncio.run(_main_async())
