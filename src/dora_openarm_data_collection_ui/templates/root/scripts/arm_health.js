@@ -109,8 +109,10 @@ const setHottest = (panel, s, count) => {
 const setArmAlerts = (side, s) => {
   const arm = side === "left" ? ALERT_TEXT.arm_left : ALERT_TEXT.arm_right;
   const key = (kind) => `arm:${side}:${kind}`;
-  // A stream that stopped isn't listed: the arm may be stopped on purpose.
-  if (s.present && s.fps > 0) {
+  // A stream that stopped is listed only while its arm isn't stopped: a
+  // stopped arm may have stopped it on purpose, but a started one has
+  // lost its follower.
+  if (s.present && (s.fps > 0 || !s.stopped)) {
     setRateAlert(
       key("rate"), arm, s, ARM_FPS_ERROR, ARM_JITTER_WARN_MS, ARM_JITTER_ERROR_MS,
     );
