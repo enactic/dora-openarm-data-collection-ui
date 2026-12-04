@@ -912,6 +912,8 @@ def _arm_health_snapshot() -> dict:
         fps, jitter_ms = _arm_state_rate(side, now)
         snapshot[side] = {
             "present": f"arm_state_{side}" in seen_inputs,
+            # A stopped arm's state stream may stop on purpose.
+            "stopped": getattr(state, f"arm_status_{side}") == "stopped",
             "fps": fps,
             "jitter_ms": jitter_ms,
             "mos": health.mos if fresh else [],
